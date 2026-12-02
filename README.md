@@ -1,6 +1,8 @@
 # DevCaddy
 A lightweight, extensible C++ desktop toolbox for everyday development tasks, built with CMake and Dear ImGui
 
+[命令行使用手册（接口草案）](docs/DevCaddy-cli-manual.md)
+
 ## windows-debug build
 ### 1. build
 ```
