@@ -12,6 +12,12 @@ set(SDL_STATIC ON)
 set(SDL_TEST_LIBRARY OFF)
 set(SDL_INSTALL OFF)
 
+FetchContent_Declare(CLI11
+    GIT_REPOSITORY https://github.com/CLIUtils/CLI11.git
+    GIT_TAG v2.7.2
+    GIT_SHALLOW TRUE
+)
+
 FetchContent_Declare(SDL3
     GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
     GIT_TAG release-3.4.4
@@ -24,7 +30,7 @@ FetchContent_Declare(imgui
     GIT_SHALLOW TRUE
 )
 
-FetchContent_MakeAvailable(SDL3 imgui)
+FetchContent_MakeAvailable(CLI11 SDL3 imgui)
 find_package(OpenGL REQUIRED)
 
 add_library(imgui STATIC
@@ -58,7 +64,9 @@ if(MSVC)
     target_compile_options(DevCaddy PRIVATE /EHsc)
 endif()
 
-target_link_libraries(DevCaddy PRIVATE imgui SDL3::SDL3 OpenGL::GL)
+target_link_libraries(DevCaddy PRIVATE CLI11::CLI11 imgui SDL3::SDL3 OpenGL::GL)
+
+target_compile_definitions(DevCaddy PRIVATE DEV_CADDY_VERSION="${PROJECT_VERSION}")
 
 install(TARGETS DevCaddy
     RUNTIME DESTINATION bin

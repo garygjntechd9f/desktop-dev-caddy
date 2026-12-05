@@ -1,5 +1,7 @@
 #include <cstdio>
 
+#include <CLI/CLI.hpp>
+
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <SDL3/SDL_opengl.h>
@@ -90,42 +92,61 @@ static int RunDemo(SDL_Window* window, SDL_GLContext glContext)
     return 0;
 }
 
-int main(int, char**)
+int main(int argc, char** argv)
 {
-    if (!SDL_Init(SDL_INIT_VIDEO)) 
+    if (argc > 1)
     {
-        std::fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
-        return 1;
+        CLI::App app{"A desktop tookit for developers"};
+
+        app.set_version_flag("--version", DEV_CADDY_VERSION);
+
+        try
+        {
+            app.parse(argc, argv);
+            return 0;
+        }
+        catch(const CLI::ParseError& error)
+        {
+            return app.exit(error) == 0 ? 0 : 2;
+        }
     }
-
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
-    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-
-    SDL_Window* window = SDL_CreateWindow(
-        "DevCaddy", 1280, 800,
-        SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
-
-    if (!window) 
+    else
     {
-        std::fprintf(stderr, "SDL_CreateWindow failed: %s\n", SDL_GetError());
-        SDL_Quit();
-        return 1;
-    }
+        if (!SDL_Init(SDL_INIT_VIDEO))
+        {
+            std::fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
+            return 1;
+        }
 
-    SDL_GLContext glContext = SDL_GL_CreateContext(window);
-    if (!glContext) 
-    {
-        std::fprintf(stderr, "SDL_GL_CreateContext failed: %s\n", SDL_GetError());
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+        SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+
+        SDL_Window *window = SDL_CreateWindow(
+            "DevCaddy", 1280, 800,
+            SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+
+        if (!window)
+        {
+            std::fprintf(stderr, "SDL_CreateWindow failed: %s\n", SDL_GetError());
+            SDL_Quit();
+            return 1;
+        }
+
+        SDL_GLContext glContext = SDL_GL_CreateContext(window);
+        if (!glContext)
+        {
+            std::fprintf(stderr, "SDL_GL_CreateContext failed: %s\n", SDL_GetError());
+            SDL_DestroyWindow(window);
+            SDL_Quit();
+            return 1;
+        }
+
+        const int result = RunDemo(window, glContext);
+
+        SDL_GL_DestroyContext(glContext);
         SDL_DestroyWindow(window);
         SDL_Quit();
-        return 1;
+        return result;
     }
-
-    const int result = RunDemo(window, glContext);
-
-    SDL_GL_DestroyContext(glContext);
-    SDL_DestroyWindow(window);
-    SDL_Quit();
-    return result;
 }
