@@ -39,5 +39,19 @@
             "name": "windows-release",
             "configurePreset": "windows-release"
         }
+    ],
+    "testPresets": [
+        {
+            "name": "windows-debug",
+            "configurePreset": "windows-debug",
+            "output": {"outputOnFailure": true},
+            "execution": {"noTestsAction": "error"}
+        },
+        {
+            "name": "windows-release",
+            "configurePreset": "windows-release",
+            "output": {"outputOnFailure": true},
+            "execution": {"noTestsAction": "error"}
+        }
     ]
 }

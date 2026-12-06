@@ -71,3 +71,26 @@ target_compile_definitions(DevCaddy PRIVATE DEV_CADDY_VERSION="${PROJECT_VERSION
 install(TARGETS DevCaddy
     RUNTIME DESTINATION bin
 )
+
+include(CTest)
+
+if(BUILD_TESTING)
+    FetchContent_Declare(googletest
+        GIT_REPOSITORY https://github.com/google/googletest.git
+        GIT_TAG v1.17.0
+        GIT_SHALLOW TRUE
+    )
+
+    if(MSVC)
+        set(gtest_force_shared_crt ON CACHE BOOL "Use the shared MSVC runtime")
+    endif()
+
+    set(INSTALL_GTEST OFF CACHE BOOL "Install GoogleTest")
+    FetchContent_MakeAvailable(googletest)
+
+    add_executable(DevCaddyTests tests/smoke_test.cpp)
+    target_link_libraries(DevCaddyTests PRIVATE GTest::gtest_main)
+
+    include(GoogleTest)
+    gtest_discover_tests(DevCaddyTests)
+endif()
