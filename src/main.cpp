@@ -1,5 +1,9 @@
 #include <cstdio>
 
+#include <optional>
+#include <filesystem>
+#include <iostream>
+
 #include <CLI/CLI.hpp>
 
 #include <SDL3/SDL.h>
@@ -97,13 +101,95 @@ int main(int argc, char** argv)
     if (argc > 1)
     {
         CLI::App app{"A desktop tookit for developers"};
-
+        app.require_subcommand(0, 1);
         app.set_version_flag("--version", DEV_CADDY_VERSION);
+
+        {
+            auto app_json = app.add_subcommand("json", "Process JSON");
+            app_json->require_subcommand(1, 1);
+
+            auto json_format = app_json->add_subcommand("format", "format JSON")
+                ->alias("fmt");
+            json_format->add_option("-i, --input")
+                ->check(CLI::TypeValidator<std::filesystem::path>())
+                ->required();
+
+            auto json_online = app_json->add_subcommand("oneline", "oneline JSON");
+            json_online->add_option("-i, --input")
+                ->check(CLI::TypeValidator<std::filesystem::path>())
+                ->required();                
+        }
+
+        {
+            auto app_uuid = app.add_subcommand("uuid", "Process UUID");
+            app_uuid->require_subcommand(1, 1);
+
+            auto uuid_generate = app_uuid->add_subcommand("generate", "generate UUID")
+                                     ->alias("gen")
+                                     ->alias("g");
+            uuid_generate->add_option("-c, --count")
+                ->check(CLI::TypeValidator<int>())
+                ->check(CLI::Range(1, 10))
+                ->default_val(1);
+        }
 
         try
         {
             app.parse(argc, argv);
-            return 0;
+
+            auto cmds = app.get_subcommands();
+            if(cmds.size()!=1)
+                return 1;
+
+            auto cmd = cmds.front();
+            if(cmd->get_name() == "json")
+            {
+                auto sub_cmd = cmd->get_subcommands().front();
+                if(sub_cmd->get_name() == "format")
+                {
+                    auto input_opt = sub_cmd->get_option_no_throw("--input");
+                    if(!input_opt)
+                        return 1;
+
+                    std::cout << cmd->get_name() << " " << sub_cmd->get_name() << " " <<  input_opt->get_name() << " " << input_opt->as<std::filesystem::path>() << std::endl;
+                    return 0;
+
+                }
+                else if(sub_cmd->get_name() == "oneline")
+                {
+                    auto input_opt = sub_cmd->get_option_no_throw("--input");
+                    if(!input_opt)
+                        return 1;
+
+                    std::cout << cmd->get_name() << " " << sub_cmd->get_name() << " " <<  input_opt->get_name() << " " << input_opt->as<std::filesystem::path>() << std::endl;
+                    return 0;
+                }
+                else
+                {
+                    return 1;
+                }
+            }
+            else if(cmd->get_name() == "uuid")
+            {
+                auto sub_cmd = cmd->get_subcommands().front();
+                if(sub_cmd->get_name() == "generate")
+                {
+                    auto count_opt = sub_cmd->get_option_no_throw("--count");
+                    if(!count_opt)
+                        return 1;
+
+                    std::cout << cmd->get_name() << " " << sub_cmd->get_name() << " " <<  count_opt->get_name() << " " << count_opt->as<int>() << std::endl;
+                    return 0;
+                }
+                else
+                {
+                    return 1;
+                }
+            }
+            else
+            {
+                return 1;
+            }
         }
         catch(const CLI::ParseError& error)
         {
