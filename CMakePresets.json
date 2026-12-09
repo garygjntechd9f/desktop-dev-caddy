@@ -1,5 +1,5 @@
 {
-    "version": 3,
+    "version": 6,
     "configurePresets": [
         {
             "name": "windows-base",
@@ -19,7 +19,8 @@
             "name": "windows-debug",
             "inherits": "windows-base",
             "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Debug"
+                "CMAKE_BUILD_TYPE": "Debug",
+                "BUILD_TESTING": true
             }
         },
         {
@@ -52,6 +53,16 @@
             "configurePreset": "windows-release",
             "output": {"outputOnFailure": true},
             "execution": {"noTestsAction": "error"}
+        }
+    ],
+    "workflowPresets": [
+        {
+            "name": "windows-debug",
+            "steps":[
+                {"type": "configure", "name": "windows-debug"},
+                {"type": "build", "name": "windows-debug"},
+                {"type": "test", "name": "windows-debug"}
+            ]
         }
     ]
 }
