@@ -138,7 +138,7 @@ if(BUILD_TESTING)
 
     add_test(
         NAME devcaddy.cli
-        COMMAND "${Python3_EXECUTABLE}" -m pytest -q
+        COMMAND "${pytest_python}" -m pytest -q
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_cli.py"
     )
     set_tests_properties(devcaddy.cli PROPERTIES
