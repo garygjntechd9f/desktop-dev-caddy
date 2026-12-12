@@ -3,7 +3,7 @@ import subprocess
 
 def run_cli(*args, input_bytes=b""):
     return subprocess.run(
-        [os.environ["DEVCADDY_ExE"], *args],
+        [os.environ["DEVCADDY_EXE"], *args],
         input=input_bytes,
         capture_output=True,
         timeout=5

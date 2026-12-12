@@ -6,4 +6,16 @@
     "cmake.buildBeforeRun": true,
 
     "cmake.sourceDirectory": "${workspaceFolder}",
+
+    "terminal.integrated.profiles.windows": {
+        "x64 Native Tools Command Prompt for VS 2022": {
+            "path": "${env:windir}\\System32\\cmd.exe",
+            "args": [
+                "/k",
+                "${env:ProgramFiles}\\Microsoft Visual Studio\\2022\\Community\\VC\\Auxiliary\\Build\\vcvars64.bat"
+            ],
+            "overrideName": true
+        }
+    },
+    "terminal.integrated.defaultProfile.windows": "x64 Native Tools Command Prompt for VS 2022"
 }
