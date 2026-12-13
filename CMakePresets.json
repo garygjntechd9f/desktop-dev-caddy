@@ -45,7 +45,10 @@
         {
             "name": "windows-debug",
             "configurePreset": "windows-debug",
-            "output": {"outputOnFailure": true},
+            "output": {
+                "outputOnFailure": true,
+                "verbosity": "verbose"
+            },
             "execution": {"noTestsAction": "error"}
         },
         {
