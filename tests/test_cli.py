@@ -1,21 +1,55 @@
 import os
+import pytest
 import subprocess
 
 def run_cli(*args, input_bytes=b""):
     return subprocess.run(
-        [os.environ["DEVCADDY_EXE"], *args],
+        [os.environ["DEVCADDY_EXE"], *map(str, args)],
         input=input_bytes,
         capture_output=True,
         timeout=5
     )
 
-def test_version():
-    result = run_cli("--version")
+
+@pytest.mark.parametrize("ver", ["-v", "--version"])
+def test_version(ver):
+    result = run_cli(ver)
     expected = os.environ["DEVCADDY_VERSION"].encode("ascii")
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == [expected]
     assert result.stderr == b""
+
+
+@pytest.mark.parametrize("cmd", ["json"])
+@pytest.mark.parametrize("action", ["format", "fmt"])
+@pytest.mark.parametrize("param", ["-i", "--input"])
+@pytest.mark.parametrize("value", ["demo.json"])
+def test_json_format(cmd, action, param, value):
+    result = run_cli(cmd, action, param, value)
+
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("cmd", ["uuid"])
+@pytest.mark.parametrize("action", ["generate", "gen", "g"])
+@pytest.mark.parametrize("param", ["--count", "-c"])
+@pytest.mark.parametrize("value", [1, 2, 4, 7, 9, 10])
+def test_uuid_generate_pass(cmd, action, param, value):
+    result = run_cli(cmd, action, param, value)
+
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("cmd", ["uuid"])
+@pytest.mark.parametrize("action", ["generate", "gen", "g"])
+@pytest.mark.parametrize("param", ["--count", "-c"])
+@pytest.mark.parametrize("value", [-1, 0, 11, 13, 100])
+def test_uuid_generate_failed(cmd, action, param, value):
+    result = run_cli(cmd, action, param, value)
+
+    assert result.returncode != 0
+
 
 def test_unknown_command():
     result = run_cli("unknown")

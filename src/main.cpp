@@ -102,7 +102,7 @@ int main(int argc, char** argv)
     {
         CLI::App app{"A desktop tookit for developers"};
         app.require_subcommand(0, 1);
-        app.set_version_flag("--version", DEV_CADDY_VERSION);
+        app.set_version_flag("-v, --version", DEV_CADDY_VERSION);
 
         {
             auto app_json = app.add_subcommand("json", "Process JSON");
