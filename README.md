@@ -6,7 +6,7 @@ A lightweight, extensible C++ desktop toolbox for everyday development tasks, bu
 ## windows-debug build
 ### 1. build
 ```
-cmake -S . -B "../build-debug" -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_INSTALL_PREFIX="../install-debug"
+cmake -S . -B "../build-debug" -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_INSTALL_PREFIX="../build-debug"
 ```
 ### 2. compile
 ```

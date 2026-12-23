@@ -69,4 +69,7 @@ vcpkg_installed/
 Testing/
 .cache/
 
-*.pyc
+# Python & pytest cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
