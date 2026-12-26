@@ -17,6 +17,7 @@ FetchContent_MakeAvailable(googletest)
 
 add_executable(DevCaddyTests
     smoke_test.cpp
+    uuid/uuid_test.cpp
 )
 
 target_link_libraries(DevCaddyTests PRIVATE
