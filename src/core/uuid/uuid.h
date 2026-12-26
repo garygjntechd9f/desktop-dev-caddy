@@ -2,4 +2,4 @@
 
 #include <string>
 
-int gen();
+std::string GenerateUuidV4();
