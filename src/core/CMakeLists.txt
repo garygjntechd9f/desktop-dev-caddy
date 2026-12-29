@@ -13,9 +13,9 @@ add_library(DevCaddyCore STATIC
     uuid/uuid.cpp
     json/json.h
     json/json.cpp
+    cmd/cmd_def_reg.cpp
+    cmd/cmd_config_parser.cpp
 )
-
-add_library(DevCaddy::Core ALIAS DevCaddyCore)
 
 target_compile_features(DevCaddyCore PUBLIC cxx_std_17)
 
@@ -28,3 +28,11 @@ target_include_directories(DevCaddyCore PUBLIC
 )
 
 target_link_libraries(DevCaddyCore PRIVATE nlohmann_json::nlohmann_json)
+
+add_library(DevCaddyCoreAutoInit INTERFACE)
+
+target_link_libraries(DevCaddyCoreAutoInit INTERFACE
+    "$<LINK_LIBRARY:WHOLE_ARCHIVE,DevCaddyCore>"
+)
+
+add_library(DevCaddy::Core ALIAS DevCaddyCoreAutoInit)
