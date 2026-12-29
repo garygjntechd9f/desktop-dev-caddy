@@ -25,6 +25,11 @@ using CmdValue = std::variant<bool,
     std::string,
     std::filesystem::path>;
 
+template<CmdValueType T>
+using CmdValueType_t = std::variant_alternative_t<
+    static_cast<std::size_t>(T),
+    CmdValue
+>;
 
 struct CmdDomain
 {

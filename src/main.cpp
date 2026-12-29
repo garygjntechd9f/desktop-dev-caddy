@@ -2,9 +2,14 @@
 
 #include <optional>
 #include <filesystem>
+#include <memory>
 #include <iostream>
+#include <unordered_map>
 
 #include <CLI/CLI.hpp>
+
+#include "cmd/cmd_def.h"
+#include "cmd/cmd_def_reg.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -96,48 +101,126 @@ static int RunDemo(SDL_Window* window, SDL_GLContext glContext)
     return 0;
 }
 
+template<CmdValueType T>
+void BuildCLIOptionDomain(CLI::Option& option, const CmdDomain& domain)
+{
+    using ValueType = CmdValueType_t<T>;
+
+    assert(T == domain.type);
+
+    option.check(CLI::TypeValidator<ValueType>());
+
+    if (domain.defaultVal)
+        option.default_val(std::get<ValueType>(*domain.defaultVal));
+
+    if constexpr (std::is_arithmetic_v<ValueType> && !std::is_same_v<ValueType, bool>)
+    {
+        if (domain.range)
+        {
+            option.check(CLI::Range(std::get<ValueType>(domain.range->first), std::get<ValueType>(domain.range->second)));
+        }
+    }
+}
+
+template<std::size_t... I>
+constexpr auto MakeDomainBuilders(std::index_sequence<I...>)
+{
+    return std::array{&BuildCLIOptionDomain<static_cast<CmdValueType>(I)>...};
+}
+
+static constexpr auto domainBuilders = MakeDomainBuilders(std::make_index_sequence<std::variant_size_v<CmdValue>>{});
+
+std::shared_ptr<CLI::App> CreateCLI(const std::vector<const CmdDef*>& cmd_def_grp)
+{
+    std::unordered_map<std::string, std::shared_ptr<CLI::App>> cmd_map;
+
+    for(auto& cmd_def : cmd_def_grp)
+    {
+        if(cmd_def->names.empty())
+            continue;
+
+        auto cmd = std::make_shared<CLI::App>(cmd_def->desc, cmd_def->names.front());
+        cmd_map.emplace(cmd_def->id, cmd);
+
+        for(int i=1; i<cmd_def->names.size();++i)
+        {
+            cmd->alias(cmd_def->names.at(i));
+        }
+
+        for(auto& cmd_op : cmd_def->options)
+        {
+            if(cmd_op.names.empty())
+                continue;
+            
+            std::string name;
+            for (int i = 0; i < cmd_op.names.size(); ++i)
+            {
+                name.append(cmd_op.names.at(i));
+                if (i < cmd_op.names.size() - 1)
+                    name.append(",");
+            }
+
+            auto option = cmd->add_option(name);
+
+            const auto index = static_cast<std::size_t>(cmd_op.domain.type);
+            if(index >= domainBuilders.size())
+                continue;
+
+            domainBuilders[index](*option, cmd_op.domain);
+
+            if (cmd_op.required && cmd_op.required.value())
+                option->required(true);
+        }
+    }
+
+    std::shared_ptr<CLI::App> app;
+
+    for(auto& cmd_def : cmd_def_grp)
+    {
+        auto iter = cmd_map.find(cmd_def->id);
+        if (iter == cmd_map.end())
+            continue;
+
+        if(cmd_def->parents.empty())
+        {
+            app = iter->second;
+            app->require_subcommand(0, 1);
+            app->set_version_flag("-v, --version", DEV_CADDY_VERSION);
+        }
+        else
+        {
+            for(auto& parent : cmd_def->parents)
+            {
+                auto parent_iter = cmd_map.find(parent);
+                if(parent_iter != cmd_map.end())
+                {
+                    parent_iter->second->add_subcommand(iter->second);
+                    parent_iter->second->require_subcommand(1, 1);
+                }
+            }
+        }
+    }
+
+    return app;
+}
+
 int main(int argc, char** argv)
 {
     if (argc > 1)
     {
-        CLI::App app{"A desktop tookit for developers"};
-        app.require_subcommand(0, 1);
-        app.set_version_flag("-v, --version", DEV_CADDY_VERSION);
+        std::vector<const CmdDef*> cmd_def_grp = GetCmdDefGrp();
+        if(cmd_def_grp.empty())
+            return -1;
 
-        {
-            auto app_json = app.add_subcommand("json", "Process JSON");
-            app_json->require_subcommand(1, 1);
-
-            auto json_format = app_json->add_subcommand("format", "format JSON")
-                ->alias("fmt");
-            json_format->add_option("-i, --input")
-                ->check(CLI::TypeValidator<std::filesystem::path>())
-                ->required();
-
-            auto json_online = app_json->add_subcommand("oneline", "oneline JSON");
-            json_online->add_option("-i, --input")
-                ->check(CLI::TypeValidator<std::filesystem::path>())
-                ->required();                
-        }
-
-        {
-            auto app_uuid = app.add_subcommand("uuid", "Process UUID");
-            app_uuid->require_subcommand(1, 1);
-
-            auto uuid_generate = app_uuid->add_subcommand("generate", "generate UUID")
-                                     ->alias("gen")
-                                     ->alias("g");
-            uuid_generate->add_option("-c, --count")
-                ->check(CLI::TypeValidator<int>())
-                ->check(CLI::Range(1, 10))
-                ->default_val(1);
-        }
+        auto app = CreateCLI(cmd_def_grp);
+        if(!app)
+            return -1;
 
         try
         {
-            app.parse(argc, argv);
+            app->parse(argc, argv);
 
-            auto cmds = app.get_subcommands();
+            auto cmds = app->get_subcommands();
             if(cmds.size()!=1)
                 return 1;
 
@@ -193,7 +276,7 @@ int main(int argc, char** argv)
         }
         catch(const CLI::ParseError& error)
         {
-            return app.exit(error) == 0 ? 0 : 2;
+            return app->exit(error) == 0 ? 0 : 2;
         }
     }
     else

@@ -79,11 +79,10 @@ std::optional<std::pair<CmdValue, CmdValue>> GetRangeFld(const nlohmann::json& r
     const auto min_val = GetFld<T>(range_item.at(CT_min));
     const auto max_val = GetFld<T>(range_item.at(CT_max));
 
-    std::pair<CmdValue, CmdValue> range;
-    range.first = range_item.at(CT_min).template get<T>();
-    range.second = range_item.at(CT_min).template get<T>();
+    if (!min_val || !max_val)
+        return std::nullopt;
 
-    return range;
+     return std::pair<CmdValue, CmdValue>{*min_val, *max_val};
 }
 
 std::optional<CmdDef> cmdConfigParser::operator()(const nlohmann::json& data)
