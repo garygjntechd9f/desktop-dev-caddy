@@ -148,7 +148,7 @@ std::optional<CmdDef> cmdConfigParser::operator()(const nlohmann::json& data)
             for (auto &name_item : option_item.at(CT_names))
             {
                 const auto name = GetFld<std::string>(name_item);
-                if (name.has_value() || name->empty())
+                if (!name.has_value() || name->empty())
                     continue;
                 option.names.emplace_back(name.value());
             }
@@ -162,7 +162,7 @@ std::optional<CmdDef> cmdConfigParser::operator()(const nlohmann::json& data)
                 if (!type.has_value() || type->empty())
                     continue;
 
-                if (type == "Bool")
+                if (type == "bool")
                 {
                     option.domain.type = CmdValueType::Bool;
                     if (domain_item.contains(CT_default))
@@ -170,7 +170,7 @@ std::optional<CmdDef> cmdConfigParser::operator()(const nlohmann::json& data)
                         option.domain.defaultVal = GetFld<bool>(domain_item.at(CT_default));
                     }
                 }
-                else if (type == "Int32")
+                else if (type == "int" || type == "int32")
                 {
                     option.domain.type = CmdValueType::Int32;
                     if (domain_item.contains(CT_default))
@@ -183,7 +183,7 @@ std::optional<CmdDef> cmdConfigParser::operator()(const nlohmann::json& data)
                         option.domain.range = GetRangeFld<int32_t>(domain_item.at(CT_range));
                     }
                 }
-                else if (type == "Int64")
+                else if (type == "int64")
                 {
                     option.domain.type = CmdValueType::Int64;
                     if (domain_item.contains(CT_default))
@@ -195,7 +195,7 @@ std::optional<CmdDef> cmdConfigParser::operator()(const nlohmann::json& data)
                         option.domain.range = GetRangeFld<int64_t>(domain_item.at(CT_range));
                     }
                 }
-                else if (type == "Float")
+                else if (type == "float")
                 {
                     option.domain.type = CmdValueType::Float;
                     if (domain_item.contains(CT_default))
@@ -207,7 +207,7 @@ std::optional<CmdDef> cmdConfigParser::operator()(const nlohmann::json& data)
                         option.domain.range = GetRangeFld<float>(domain_item.at(CT_range));
                     }
                 }
-                else if (type == "Double")
+                else if (type == "doulle")
                 {
                     option.domain.type = CmdValueType::Double;
                     if (domain_item.contains(CT_default))
@@ -219,7 +219,7 @@ std::optional<CmdDef> cmdConfigParser::operator()(const nlohmann::json& data)
                         option.domain.range = GetRangeFld<double>(domain_item.at(CT_range));
                     }
                 }
-                else if (type == "String")
+                else if (type == "string")
                 {
                     option.domain.type = CmdValueType::String;
                     if (domain_item.contains(CT_default))
@@ -227,7 +227,7 @@ std::optional<CmdDef> cmdConfigParser::operator()(const nlohmann::json& data)
                         option.domain.defaultVal = GetFld<std::string>(domain_item.at(CT_default));
                     }
                 }
-                else if (type == "Path")
+                else if (type == "path")
                 {
                     option.domain.type = CmdValueType::Path;
                     if (domain_item.contains(CT_default))

@@ -19,6 +19,7 @@ public:
     bool Add(const CmdDef& def);
     void Remove(const std::string& id);
     const CmdDef* Get(const std::string& id) const;
+    std::vector<const CmdDef*> GetGrp() const;
 
 private:
     std::unordered_map<std::string, CmdDefRelation> m_cmd_relation;
@@ -87,6 +88,17 @@ const CmdDef* CmdDefRepo::Get(const std::string &id) const
     return iter==m_cmd_map.end() ? nullptr : &iter->second;
 }
 
+std::vector<const CmdDef*> CmdDefRepo::GetGrp() const
+{
+    std::vector<const CmdDef*> result;
+    for(auto& [id, def] : m_cmd_map)
+    {
+        result.emplace_back(&def);
+    }
+
+    return result;
+}
+
 static CmdDefRepo& GetRepo()
 {
     static CmdDefRepo s_repo;
@@ -108,6 +120,10 @@ const CmdDef* GetCmdDef(const std::string& id)
     return GetRepo().Get(id);
 }
 
+std::vector<const CmdDef*> GetCmdDefGrp()
+{
+    return GetRepo().GetGrp();
+}
 namespace 
 {
     [[maybe_unused]] const bool registered = []
