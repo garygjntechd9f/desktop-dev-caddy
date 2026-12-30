@@ -16,6 +16,7 @@ add_library(DevCaddyCore STATIC
     json/json.cpp
     cmd/cmd_def_reg.cpp
     cmd/cmd_config_parser.cpp
+    md5/md5.cpp
 )
 
 target_compile_features(DevCaddyCore PUBLIC cxx_std_17)
