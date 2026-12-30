@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.28)
 
-project(DevCaddy 
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+    include(cmake/SetupVcpkg.cmake)
+endif()
+
+project(DevCaddy
     VERSION 0.1.0
     DESCRIPTION "A desktop toolkit for developers"
     LANGUAGES CXX)
