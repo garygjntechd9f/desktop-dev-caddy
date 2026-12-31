@@ -7,6 +7,7 @@ FetchContent_Declare(nlohmann_json
 )
 
 FetchContent_MakeAvailable(nlohmann_json)
+find_package(OpenSSL 3.0 REQUIRED COMPONENTS Crypto)
 
 add_library(DevCaddyCore STATIC
     uuid/uuid.h
@@ -15,6 +16,7 @@ add_library(DevCaddyCore STATIC
     json/json.cpp
     cmd/cmd_def_reg.cpp
     cmd/cmd_config_parser.cpp
+    md5/md5.cpp
 )
 
 target_compile_features(DevCaddyCore PUBLIC cxx_std_17)
@@ -27,7 +29,10 @@ target_include_directories(DevCaddyCore PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}"
 )
 
-target_link_libraries(DevCaddyCore PRIVATE nlohmann_json::nlohmann_json)
+target_link_libraries(DevCaddyCore PRIVATE
+    nlohmann_json::nlohmann_json
+    OpenSSL::Crypto
+)
 
 add_library(DevCaddyCoreAutoInit INTERFACE)
 

@@ -19,6 +19,7 @@ add_executable(DevCaddyTests
     smoke_test.cpp
     uuid/uuid_test.cpp
     json/json_test.cpp
+    md5/md5_test.cpp
 )
 
 target_link_libraries(DevCaddyTests PRIVATE

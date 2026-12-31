@@ -1,0 +1,8 @@
+{
+    "name": "dev-caddy",
+    "version": "0.1.0",
+    "builtin-baseline": "5b8ceba742fd2e081353562aa736febf128e939e",
+    "dependencies": [
+        "openssl"
+    ]
+}
