@@ -130,75 +130,92 @@ constexpr auto MakeDomainBuilders(std::index_sequence<I...>)
 
 static constexpr auto domainBuilders = MakeDomainBuilders(std::make_index_sequence<std::variant_size_v<CmdValue>>{});
 
-std::shared_ptr<CLI::App> CreateCLI(const std::vector<const CmdDef*>& cmd_def_grp)
+std::shared_ptr<CLI::App> CreateCLI(const std::vector<const CmdDefItem*>& cmd_def_item_grp)
 {
     std::unordered_map<std::string, std::shared_ptr<CLI::App>> cmd_map;
 
-    for(auto& cmd_def : cmd_def_grp)
+    for(auto& item : cmd_def_item_grp)
     {
-        if(cmd_def->names.empty())
+        if(item->Category() != CmdDefItemCategory::cmd)
             continue;
 
-        auto cmd = std::make_shared<CLI::App>(cmd_def->desc, cmd_def->names.front());
-        cmd_map.emplace(cmd_def->id, cmd);
+        const auto& cmd_def_item = std::get<CmdCommandItem>(item->data);
 
-        for(int i=1; i<cmd_def->names.size();++i)
+        if(cmd_def_item.body.names.empty())
+            continue;
+
+        auto cmd = std::make_shared<CLI::App>(cmd_def_item.body.desc, cmd_def_item.body.names.front());
+        cmd_map.emplace(item->id, cmd);
+
+        for (int i = 1; i < cmd_def_item.body.names.size(); ++i)
         {
-            cmd->alias(cmd_def->names.at(i));
+            cmd->alias(cmd_def_item.body.names.at(i));
         }
 
-        for(auto& cmd_op : cmd_def->options)
+        for(auto& param : cmd_def_item.body.parameters)
         {
-            if(cmd_op.names.empty())
-                continue;
-            
-            std::string name;
-            for (int i = 0; i < cmd_op.names.size(); ++i)
+            if (param.Category() == CmdDefItemCategory::option)
             {
-                name.append(cmd_op.names.at(i));
-                if (i < cmd_op.names.size() - 1)
-                    name.append(",");
+                const auto& cmd_op = std::get<CmdOptionItem>(param.data);
+
+                if (cmd_op.body.names.empty())
+                    continue;
+
+                std::string name;
+                for (int i = 0; i < cmd_op.body.names.size(); ++i)
+                {
+                    name.append(cmd_op.body.names.at(i));
+                    if (i < cmd_op.body.names.size() - 1)
+                        name.append(",");
+                }
+
+                auto option = cmd->add_option(name);
+
+                const auto index = static_cast<std::size_t>(cmd_op.body.domain.type);
+                if (index >= domainBuilders.size())
+                    continue;
+
+                domainBuilders[index](*option, cmd_op.body.domain);
+
+                if (cmd_op.head.required && cmd_op.head.required.value())
+                    option->required(true);
             }
-
-            auto option = cmd->add_option(name);
-
-            const auto index = static_cast<std::size_t>(cmd_op.domain.type);
-            if(index >= domainBuilders.size())
-                continue;
-
-            domainBuilders[index](*option, cmd_op.domain);
-
-            if (cmd_op.required && cmd_op.required.value())
-                option->required(true);
         }
     }
 
     std::shared_ptr<CLI::App> app;
 
-    for(auto& cmd_def : cmd_def_grp)
+    for(auto& item : cmd_def_item_grp)
     {
-        auto iter = cmd_map.find(cmd_def->id);
+        auto iter = cmd_map.find(item->id);
         if (iter == cmd_map.end())
             continue;
 
-        if(cmd_def->parents.empty())
+        const auto& cmd_def_item = std::get<CmdCommandItem>(item->data);
+
+        if(cmd_def_item.head.parents.empty())
         {
             app = iter->second;
-            app->require_subcommand(0, 1);
-            app->set_version_flag("-v, --version", DEV_CADDY_VERSION);
+            continue;
         }
         else
         {
-            for(auto& parent : cmd_def->parents)
+            for(auto& parent : cmd_def_item.head.parents)
             {
                 auto parent_iter = cmd_map.find(parent);
-                if(parent_iter != cmd_map.end())
-                {
-                    parent_iter->second->add_subcommand(iter->second);
-                    parent_iter->second->require_subcommand(1, 1);
-                }
+                if(parent_iter == cmd_map.end())
+                    continue;
+
+                parent_iter->second->add_subcommand(iter->second);
+                parent_iter->second->require_subcommand(1, 1);
             }
         }
+    }
+
+    if (app)
+    {
+        app->require_subcommand(0, 1);
+        app->set_version_flag("-v, --version", DEV_CADDY_VERSION);
     }
 
     return app;
@@ -208,7 +225,7 @@ int main(int argc, char** argv)
 {
     if (argc > 1)
     {
-        std::vector<const CmdDef*> cmd_def_grp = GetCmdDefGrp();
+        std::vector<const CmdDefItem*> cmd_def_grp = GetCmdDefItemGrp();
         if(cmd_def_grp.empty())
             return -1;
 

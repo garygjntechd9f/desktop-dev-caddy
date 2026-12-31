@@ -1,6 +1,9 @@
 #pragma once
 
+#include<cstddef>
+#include<cstdint>
 #include<string>
+#include<utility>
 #include<vector>
 #include<optional>
 #include<variant>
@@ -38,19 +41,71 @@ struct CmdDomain
     std::optional<std::pair<CmdValue, CmdValue>> range;
 };
 
-struct CmdOption
+struct CmdDefItem;
+
+enum class CmdDefItemCategory
 {
-    std::string id;
-    std::vector<std::string> names;
-    CmdDomain domain;
+    cmd,
+    option,
+};
+
+template<CmdDefItemCategory C>
+struct CmdDefHead;
+
+template<CmdDefItemCategory C>
+struct CmdDefBody;
+
+template<CmdDefItemCategory C>
+struct CmdDefPayload
+{
+    static constexpr CmdDefItemCategory category = C;
+    CmdDefHead<C> head;
+    CmdDefBody<C> body;
+};
+
+template<>
+struct CmdDefHead<CmdDefItemCategory::option>
+{
     std::optional<bool> required;
 };
 
-struct CmdDef
+template<>
+struct CmdDefBody<CmdDefItemCategory::option>
 {
-    std::string id;
+    std::vector<std::string> names;
+    CmdDomain domain{};
+};
+
+using CmdOptionItem = CmdDefPayload<CmdDefItemCategory::option>;
+
+template<>
+struct CmdDefHead<CmdDefItemCategory::cmd>
+{
+    std::vector<std::string> parents;
+};
+
+template<>
+struct CmdDefBody<CmdDefItemCategory::cmd>
+{
     std::vector<std::string> names;
     std::string desc;
-    std::vector<std::string> parents;
-    std::vector<CmdOption> options;
+    std::vector<CmdDefItem> parameters;
+};
+
+using CmdCommandItem = CmdDefPayload<CmdDefItemCategory::cmd>;
+
+struct CmdDefItem
+{
+    std::string id;
+    std::variant<
+        CmdDefPayload<CmdDefItemCategory::cmd>,
+        CmdDefPayload<CmdDefItemCategory::option>
+    > data;
+
+    CmdDefItemCategory Category() const
+    {
+        return std::visit([](const auto &item)
+                          { return item.category; },
+                          data);
+    }
 };

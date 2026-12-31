@@ -2,10 +2,10 @@
 
 #include "cmd/cmd_def.h"
 
-bool RegCmdDef(const CmdDef& def);
+bool RegCmdDefItem(const CmdDefItem& item);
 
-void UnRegeCmdDef(const std::string& id);
+void UnRegCmdDefItem(const std::string& id);
 
-const CmdDef* GetCmdDef(const std::string& id);
+const CmdDefItem* GetCmdDefItem(const std::string& id);
 
-std::vector<const CmdDef*> GetCmdDefGrp();
+std::vector<const CmdDefItem*> GetCmdDefItemGrp();
