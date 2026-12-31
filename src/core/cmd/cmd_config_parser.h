@@ -6,5 +6,5 @@
 class cmdConfigParser
 {
 public:
-    std::optional<CmdDef> operator()(const nlohmann::json& data);
+    static std::optional<CmdDefItem> Run(const nlohmann::json& data);
 };
