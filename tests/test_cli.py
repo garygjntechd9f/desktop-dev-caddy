@@ -57,3 +57,17 @@ def test_unknown_command():
     assert result.returncode == 2, result.stderr
     assert result.stdout == b""
     assert result.stderr.decode("utf-8").strip()
+
+
+def test_md5_encode_help_lists_input_group():
+    result = run_cli("md5", "encode", "--help")
+    assert result.returncode == 0, result.stderr
+    assert b"--text" in result.stdout
+    assert b"--file" in result.stdout
+
+
+@pytest.mark.parametrize("args", [(), ("--text", "abc", "--file", "demo.txt")])
+def test_md5_encode_requires_exactly_one_input(args):
+    result = run_cli("md5", "encode", *args)
+    assert result.returncode == 2, result.stderr
+    assert b"Exactly 1" in result.stderr

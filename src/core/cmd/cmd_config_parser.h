@@ -6,5 +6,7 @@
 class cmdConfigParser
 {
 public:
+    static bool IsValidCommand(const CmdDefItem& item);
+
     static std::optional<CmdDefItem> Run(const nlohmann::json& data);
 };
