@@ -20,6 +20,14 @@ enum class CmdValueType
     Path
 };
 
+constexpr bool SupportsRange(CmdValueType type) noexcept
+{
+    return type == CmdValueType::Int32 ||
+           type == CmdValueType::Int64 ||
+           type == CmdValueType::Float ||
+           type == CmdValueType::Double;
+}
+
 using CmdValue = std::variant<bool,
     int32_t,
     int64_t,
@@ -47,6 +55,7 @@ enum class CmdDefItemCategory
 {
     cmd,
     option,
+    option_group
 };
 
 template<CmdDefItemCategory C>
@@ -63,6 +72,7 @@ struct CmdDefPayload
     CmdDefBody<C> body;
 };
 
+// option
 template<>
 struct CmdDefHead<CmdDefItemCategory::option>
 {
@@ -78,10 +88,27 @@ struct CmdDefBody<CmdDefItemCategory::option>
 
 using CmdOptionItem = CmdDefPayload<CmdDefItemCategory::option>;
 
+// option_group
+template<>
+struct CmdDefHead<CmdDefItemCategory::option_group>
+{
+    std::variant<int, std::pair<int, int>> require_option;
+};
+
+template<>
+struct CmdDefBody<CmdDefItemCategory::option_group>
+{
+    std::string name;
+    std::vector<CmdDefItem> options;
+};
+
+using CmdOptionGroupItem = CmdDefPayload<CmdDefItemCategory::option_group>;
+
+// cmd
 template<>
 struct CmdDefHead<CmdDefItemCategory::cmd>
 {
-    std::vector<std::string> parents;
+    std::optional<std::string> parent; // Only the root command has no parent.
 };
 
 template<>
@@ -94,12 +121,14 @@ struct CmdDefBody<CmdDefItemCategory::cmd>
 
 using CmdCommandItem = CmdDefPayload<CmdDefItemCategory::cmd>;
 
+// CmdDefItem
 struct CmdDefItem
 {
     std::string id;
     std::variant<
         CmdDefPayload<CmdDefItemCategory::cmd>,
-        CmdDefPayload<CmdDefItemCategory::option>
+        CmdDefPayload<CmdDefItemCategory::option>,
+        CmdDefPayload<CmdDefItemCategory::option_group>
     > data;
 
     CmdDefItemCategory Category() const

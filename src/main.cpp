@@ -5,6 +5,12 @@
 #include <memory>
 #include <iostream>
 #include <unordered_map>
+#include <cmath>
+#include <iomanip>
+#include <limits>
+#include <locale>
+#include <sstream>
+#include <type_traits>
 
 #include <CLI/CLI.hpp>
 
@@ -18,6 +24,7 @@
 #include "imgui.h"
 #include "imgui_impl_opengl3.h"
 #include "imgui_impl_sdl3.h"
+#include <string_view>
 
 static int RunDemo(SDL_Window* window, SDL_GLContext glContext)
 {
@@ -101,6 +108,21 @@ static int RunDemo(SDL_Window* window, SDL_GLContext glContext)
     return 0;
 }
 
+static bool HasNonZeroSignificand(std::string_view input)
+{
+    const bool hex = input.find_first_of("xX") != std::string_view::npos;
+
+    const auto end = input.find_first_of(hex ? "pP" : "eE");
+
+    const auto significand = input.substr(0, end);
+
+    const auto digits = hex
+        ? "123456789abcdefABCDEF"
+        : "123456789";
+
+    return significand.find_first_of(digits) != std::string_view::npos;
+}
+
 template<CmdValueType T>
 void BuildCLIOptionDomain(CLI::Option& option, const CmdDomain& domain)
 {
@@ -108,16 +130,71 @@ void BuildCLIOptionDomain(CLI::Option& option, const CmdDomain& domain)
 
     assert(T == domain.type);
 
-    option.check(CLI::TypeValidator<ValueType>());
+    if constexpr (std::is_floating_point_v<ValueType>)
+    {
+        option.check([](const std::string& input) -> std::string
+        {
+            ValueType value{};
 
-    if (domain.defaultVal)
-        option.default_val(std::get<ValueType>(*domain.defaultVal));
+            if (!CLI::detail::lexical_cast(input, value) || !std::isfinite(value))
+            {
+                return "Expected a finite floating-point number";
+            }
 
-    if constexpr (std::is_arithmetic_v<ValueType> && !std::is_same_v<ValueType, bool>)
+            if (value == ValueType{} && HasNonZeroSignificand(input))
+            {
+                return "Floating-point underflow " "(nonzero input rounded to zero)";
+            }
+
+            return {};
+        }, "FLOAT");
+    }
+    else if constexpr (T == CmdValueType::Path)
+    {
+        option.check([](const std::string &input) -> std::string
+        {
+            if (input.empty())
+                return "File path cannot be empty";
+
+            return {};
+        });
+    }
+    else
+    {
+        option.check(CLI::TypeValidator<ValueType>());
+    }
+
+    if constexpr (SupportsRange(T))
     {
         if (domain.range)
         {
-            option.check(CLI::Range(std::get<ValueType>(domain.range->first), std::get<ValueType>(domain.range->second)));
+            option.check(CLI::Range(
+                std::get<ValueType>(domain.range->first),
+                std::get<ValueType>(domain.range->second)));
+        }
+    }
+
+    if (domain.defaultVal)
+    {
+        const auto& value = std::get<ValueType>(*domain.defaultVal);
+
+        if constexpr (std::is_floating_point_v<ValueType>)
+        {
+            std::ostringstream text;
+
+            text.imbue(std::locale::classic());
+
+            text << std::setprecision(std::numeric_limits<ValueType>::max_digits10) << value;
+
+            option.default_val(text.str());
+        }
+        else if constexpr (T == CmdValueType::Path)
+        {
+            option.default_val(value.u8string());
+        }
+        else
+        {
+            option.default_val(value);
         }
     }
 }
@@ -130,22 +207,55 @@ constexpr auto MakeDomainBuilders(std::index_sequence<I...>)
 
 static constexpr auto domainBuilders = MakeDomainBuilders(std::make_index_sequence<std::variant_size_v<CmdValue>>{});
 
+template<typename P>
+bool CreateOption(P& parent, const CmdDefItem& option_item)
+{
+    if (option_item.Category() != CmdDefItemCategory::option)
+        return false;
+
+    const auto &cmd_op = std::get<CmdOptionItem>(option_item.data);
+
+    if (cmd_op.body.names.empty())
+        return false;
+
+    std::string name;
+    for (int i = 0; i < cmd_op.body.names.size(); ++i)
+    {
+        name.append(cmd_op.body.names.at(i));
+        if (i < cmd_op.body.names.size() - 1)
+            name.append(",");
+    }
+
+    auto option = parent.add_option(name);
+
+    const auto index = static_cast<std::size_t>(cmd_op.body.domain.type);
+    if (index >= domainBuilders.size())
+        return false;
+
+    domainBuilders[index](*option, cmd_op.body.domain);
+
+    if (cmd_op.head.required && cmd_op.head.required.value())
+        option->required(true);
+
+    return true;
+}
+
 std::shared_ptr<CLI::App> CreateCLI(const std::vector<const CmdDefItem*>& cmd_def_item_grp)
 {
-    std::unordered_map<std::string, std::shared_ptr<CLI::App>> cmd_map;
+    std::shared_ptr<CLI::App> app;
+    std::unordered_map<std::string, CLI::App*> cmd_map;
 
-    for(auto& item : cmd_def_item_grp)
+    for (const auto* item : cmd_def_item_grp)
     {
-        if(item->Category() != CmdDefItemCategory::cmd)
-            continue;
+        if (!item || item->Category() != CmdDefItemCategory::cmd)
+            return nullptr;
 
         const auto& cmd_def_item = std::get<CmdCommandItem>(item->data);
 
-        if(cmd_def_item.body.names.empty())
-            continue;
+        if (cmd_def_item.body.names.empty())
+            return nullptr;
 
         auto cmd = std::make_shared<CLI::App>(cmd_def_item.body.desc, cmd_def_item.body.names.front());
-        cmd_map.emplace(item->id, cmd);
 
         for (int i = 1; i < cmd_def_item.body.names.size(); ++i)
         {
@@ -156,60 +266,53 @@ std::shared_ptr<CLI::App> CreateCLI(const std::vector<const CmdDefItem*>& cmd_de
         {
             if (param.Category() == CmdDefItemCategory::option)
             {
-                const auto& cmd_op = std::get<CmdOptionItem>(param.data);
+                if(!CreateOption(*cmd, param))
+                    return nullptr;
+            }
+            else if (param.Category() == CmdDefItemCategory::option_group)
+            {
+                const auto &cmd_op_grp = std::get<CmdOptionGroupItem>(param.data);
 
-                if (cmd_op.body.names.empty())
-                    continue;
-
-                std::string name;
-                for (int i = 0; i < cmd_op.body.names.size(); ++i)
+                auto option_group = cmd->add_option_group(cmd_op_grp.body.name);
+                for(auto& op : cmd_op_grp.body.options)
                 {
-                    name.append(cmd_op.body.names.at(i));
-                    if (i < cmd_op.body.names.size() - 1)
-                        name.append(",");
+                    if(!CreateOption(*option_group, op))
+                        return nullptr;
                 }
 
-                auto option = cmd->add_option(name);
-
-                const auto index = static_cast<std::size_t>(cmd_op.body.domain.type);
-                if (index >= domainBuilders.size())
-                    continue;
-
-                domainBuilders[index](*option, cmd_op.body.domain);
-
-                if (cmd_op.head.required && cmd_op.head.required.value())
-                    option->required(true);
+                if (auto *p = std::get_if<int>(&cmd_op_grp.head.require_option))
+                {
+                    option_group->require_option(*p);
+                }
+                else if (auto *p = std::get_if<std::pair<int, int>>(&cmd_op_grp.head.require_option))
+                {
+                    option_group->require_option(p->first, p->second);
+                }
+                else
+                {
+                    return nullptr;
+                }
             }
         }
-    }
 
-    std::shared_ptr<CLI::App> app;
-
-    for(auto& item : cmd_def_item_grp)
-    {
-        auto iter = cmd_map.find(item->id);
-        if (iter == cmd_map.end())
-            continue;
-
-        const auto& cmd_def_item = std::get<CmdCommandItem>(item->data);
-
-        if(cmd_def_item.head.parents.empty())
+        const auto& parent = cmd_def_item.head.parent;
+        if (!parent)
         {
-            app = iter->second;
-            continue;
+            if (app)
+                return nullptr;
+            app = cmd;
         }
         else
         {
-            for(auto& parent : cmd_def_item.head.parents)
-            {
-                auto parent_iter = cmd_map.find(parent);
-                if(parent_iter == cmd_map.end())
-                    continue;
-
-                parent_iter->second->add_subcommand(iter->second);
-                parent_iter->second->require_subcommand(1, 1);
-            }
+            const auto it = cmd_map.find(*parent);
+            if (it == cmd_map.end())
+                return nullptr;
+            it->second->add_subcommand(cmd);
+            it->second->require_subcommand(1, 1);
         }
+
+        if (!cmd_map.emplace(item->id, cmd.get()).second)
+            return nullptr;
     }
 
     if (app)
@@ -221,6 +324,25 @@ std::shared_ptr<CLI::App> CreateCLI(const std::vector<const CmdDefItem*>& cmd_de
     return app;
 }
 
+static bool HasValidCommandPath(const CLI::App& app)
+{
+    const CLI::App* current = &app;
+
+    while (true)
+    {
+        const auto children = current->get_subcommands();
+
+        if (children.empty())
+            return true;
+
+        if (children.size() != 1 ||
+            children.front()->count() == 0)
+            return false;
+
+        current = children.front();
+    }
+}
+
 int main(int argc, char** argv)
 {
     if (argc > 1)
@@ -229,13 +351,28 @@ int main(int argc, char** argv)
         if(cmd_def_grp.empty())
             return -1;
 
-        auto app = CreateCLI(cmd_def_grp);
-        if(!app)
+        std::shared_ptr<CLI::App> app;
+        try
+        {
+            app = CreateCLI(cmd_def_grp);
+        }
+        catch (const CLI::Error& error)
+        {
+            std::cerr << error.what() << '\n';
+            return -1;
+        }
+        if (!app)
             return -1;
 
         try
         {
             app->parse(argc, argv);
+
+            if (!HasValidCommandPath(*app))
+            {
+                std::cerr << "Invalid command syntax.\n";
+                return 2;
+            }
 
             auto cmds = app->get_subcommands();
             if(cmds.size()!=1)
@@ -244,7 +381,11 @@ int main(int argc, char** argv)
             auto cmd = cmds.front();
             if(cmd->get_name() == "json")
             {
-                auto sub_cmd = cmd->get_subcommands().front();
+                auto subcommands = cmd->get_subcommands();
+                if (subcommands.size() != 1)
+                    return 1;
+
+                auto sub_cmd = subcommands.front();
                 if(sub_cmd->get_name() == "format")
                 {
                     auto input_opt = sub_cmd->get_option_no_throw("--input");
@@ -271,7 +412,10 @@ int main(int argc, char** argv)
             }
             else if(cmd->get_name() == "uuid")
             {
-                auto sub_cmd = cmd->get_subcommands().front();
+                auto subcommands = cmd->get_subcommands();
+                if (subcommands.size() != 1)
+                    return 1;
+                auto sub_cmd = subcommands.front();
                 if(sub_cmd->get_name() == "generate")
                 {
                     auto count_opt = sub_cmd->get_option_no_throw("--count");

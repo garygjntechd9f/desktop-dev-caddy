@@ -3,6 +3,12 @@ A lightweight, extensible C++ desktop toolbox for everyday development tasks, bu
 
 [命令行使用手册（接口草案）](docs/DevCaddy-cli-manual.md)
 
+## 命令层级配置
+
+每条 `cmd` 定义都必须填写 `head.parent`。唯一的根命令使用 `"parent": null`，其他命令填写一个父命令的 `id`。例如，`md5_encode` 使用 `"parent": "md5_root"`。旧版 `parents` 数组不再支持。
+
+子命令可以先于父命令注册。所有命令必须组成一棵树，缺少父命令、存在多个根或循环引用时，注册仓库不会导出不完整的命令树。修改命令定义时，请同步更新[内置配置](src/core/cmd/cmd_def_config.h)和[示例配置](docs/cmd.json)。
+
 ## Windows 构建
 
 需要 Git、CMake 3.28 或更高版本、Ninja 和 Visual Studio 2022 的“使用 C++ 的桌面开发”工作负载。默认测试还需要 Python 3 和 venv。

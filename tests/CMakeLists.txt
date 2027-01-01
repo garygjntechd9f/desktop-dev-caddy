@@ -17,6 +17,7 @@ FetchContent_MakeAvailable(googletest)
 
 add_executable(DevCaddyTests
     smoke_test.cpp
+    cmd/cmd_hierarchy_test.cpp
     uuid/uuid_test.cpp
     json/json_test.cpp
     md5/md5_test.cpp
@@ -25,6 +26,7 @@ add_executable(DevCaddyTests
 target_link_libraries(DevCaddyTests PRIVATE
     DevCaddy::Core
     GTest::gtest_main
+    nlohmann_json::nlohmann_json
 )
 
 include(GoogleTest)

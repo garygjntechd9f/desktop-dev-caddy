@@ -14,8 +14,8 @@ std::string GenerateUuidV4()
         byte = random_byte(random);
     }
 
-    bytes[6] = (bytes[6] & 0x0F) | 0x40;  // 版本位设为 0100
-    bytes[8] = (bytes[8] & 0x3F) | 0x80;  // 变体位设为 10
+    bytes[6] = (bytes[6] & 0x0F) | 0x40;
+    bytes[8] = (bytes[8] & 0x3F) | 0x80;
 
     constexpr char hex[] = "0123456789abcdef";
     std::string uuid;
